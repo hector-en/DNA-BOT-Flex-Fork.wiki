@@ -13,7 +13,7 @@ This document provides detailed solutions for each of the four DNABot scripts, i
 
 ### **Solution**:
 1. **Centralized Deck Configuration**:
-   - Introduced a JSON file (`deck_config.json`) to define the mapping of slots to labware types.
+   - Introduced a JSON file (`deck_config_experiment.json`) to define the mapping of slots to labware types.
      ```json
      {
          "slots": {
@@ -25,24 +25,54 @@ This document provides detailed solutions for each of the four DNABot scripts, i
          "thermocycler_slots": [7]
      }
      ```
+File: `deck_config_simulation.json`
+   ```json
+   {
+       "slots": {
+           "1": "opentrons_96_wellplate_200ul_flat",
+           "2": "opentrons_96_tiprack_20ul",
+           "3": "opentrons_96_tiprack_300ul"
+       }
+   }
+
+   ```
 
 2. **Dynamic Labware Loading**:
    - Created a function to dynamically load labware from the JSON file.
-     ```python
-     def load_deck(protocol):
-         with open("dnabot/deck_config.json", "r") as config_file:
-             deck_config = json.load(config_file)
+```python
+import json
 
-         return {
-             slot: protocol.load_labware(labware, slot)
-             for slot, labware in deck_config["slots"].items()
-         }
-     ```
+def load_deck(protocol, mode="experiment"):
+    """
+    Dynamically load labware based on the configuration.
+    Parameters:
+        mode (str): 'experiment' or 'simulation'.
+    """
+    config_file = (
+        "dnabot/deck_config_experiment.json"
+        if mode == "experiment"
+        else "dnabot/deck_config_simulation.json"
+    )
+    
+    with open(config_file, "r") as file:
+        deck_config = json.load(file)
+
+    return {
+        slot: protocol.load_labware(labware_type, slot)
+        for slot, labware_type in deck_config["slots"].items()
+    }
+
+```
 
 3. **Dynamic Well Access**:
    - Updated scripts to access wells dynamically using the loaded deck configuration:
      ```python
-     deck = load_deck(protocol)
+     # For experiment
+     deck = load_deck(protocol, mode="experiment")
+
+     # For simulation
+     deck = load_deck(protocol, mode="simulation")
+
      pipette.aspirate(30, deck["1"].wells_by_name()["A1"])
      pipette.dispense(30, deck["2"].wells_by_name()["B1"])
      ```
